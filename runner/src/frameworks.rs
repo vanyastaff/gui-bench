@@ -53,6 +53,16 @@ pub enum Sdk {
 }
 
 const NO_FLAGS: &[(&str, &str)] = &[];
+const FLUI: &[(&str, &str)] = &[
+    (
+        "menu",
+        "no anchored menu widget: the app pins a box of items in a stack over the window",
+    ),
+    (
+        "switch size",
+        "the Material switch is 52x32: the app scales it toward the spec's 40x22",
+    ),
+];
 const FLUTTER: &[(&str, &str)] = &[
     (
         "switch size",
@@ -310,7 +320,7 @@ pub const ALL: &[Framework] = &[
         marks: false,
         default: true,
         full: true,
-        flags: NO_FLAGS,
+        flags: FLUI,
         sdk: Sdk::Cargo,
     },
     Framework {
