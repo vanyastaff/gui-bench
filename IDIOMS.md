@@ -58,6 +58,7 @@ Flagged parts carry their name in `run.json`.
 | floem | menu | `menu` | Floem has no styleable menu. The app adds a stack of items with `add_overlay` under the button, as Floem's `Dropdown` does; the declarative `Overlay` view keeps the window from settling at the pinned revision. |
 | floem | spinner | `spinner` | A repeating keyframe animation stops after one pass at the pinned revision. The app turns an angle signal from `exec_after_animation_frame` and paints the square on a `canvas`, since vger draws a rotated rounded rect as its bounding box. |
 | flui | menu | `menu` | FLUI has context menus but no menu anchored to a button. The menu is a container of items pinned in the root `Stack` under the export button. |
+| flui | decorations | `decorations` | FLUI draws a title bar of its own on a Wayland compositor without server-side decorations. The app opens its window with `WindowFrame::None`, since the other apps draw none. |
 | flui | switch size | `switch size` | The Material switch is 52x32. The app scales it toward the spec's 40x22 with a `FittedBox`. |
 | flui | search box | – | `InputDecoration` has no fill or outline. The field sits in a box with the spec's fill, border and radius. |
 | flutter | switch size | `switch size` | The Material switch is 52x32. The app scales it into the spec's 40x22 box with a `FittedBox`. |

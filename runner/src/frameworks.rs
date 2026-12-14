@@ -55,6 +55,10 @@ pub enum Sdk {
 const NO_FLAGS: &[(&str, &str)] = &[];
 const FLUI: &[(&str, &str)] = &[
     (
+        "decorations",
+        "FLUI draws its own title bar on Wayland: the app opens the window without a frame, as the other apps draw none",
+    ),
+    (
         "menu",
         "no anchored menu widget: the app pins a box of items in a stack over the window",
     ),
