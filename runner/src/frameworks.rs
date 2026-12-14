@@ -303,6 +303,17 @@ pub const ALL: &[Framework] = &[
         sdk: Sdk::Cargo,
     },
     Framework {
+        name: "flui",
+        app: "flui",
+        package: "flui",
+        build: "",
+        marks: false,
+        default: true,
+        full: true,
+        flags: NO_FLAGS,
+        sdk: Sdk::Cargo,
+    },
+    Framework {
         name: "flutter",
         app: "flutter",
         package: "flutter",

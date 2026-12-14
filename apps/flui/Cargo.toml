@@ -1,0 +1,14 @@
+[package]
+name = "flui-bench"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+flui = { git = "https://github.com/vanyastaff/flui", rev = "78b03eb48f1b1b345eaff9059975a8115700f73b", features = ["material"] }
+
+[profile.release]
+debug = 1

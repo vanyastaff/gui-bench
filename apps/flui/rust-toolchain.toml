@@ -1,0 +1,3 @@
+[toolchain]
+# FLUI requires its own pinned stable; the repository default is a nightly that is too old for it.
+channel = "1.100.0"
