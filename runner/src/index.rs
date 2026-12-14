@@ -139,9 +139,7 @@ impl Index {
         let root = frameworks::root();
         let builds = self.frameworks.iter().filter_map(|name| {
             let fw = Framework::by_name(name)?;
-            let size = std::fs::metadata(fw.binary_path(&root))
-                .ok()
-                .map(|m| m.len());
+            let size = fw.shipped_bytes(&root);
             let min_size = std::fs::metadata(fw.min_binary_path(&root))
                 .ok()
                 .map(|m| m.len());

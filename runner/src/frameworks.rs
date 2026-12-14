@@ -34,9 +34,35 @@ pub struct Framework {
     /// The parts of the scenarios that the app builds by hand or around a defect, because the
     /// framework has no working part of its own: `(part, note)`. Results mark them.
     pub flags: &'static [(&'static str, &'static str)],
+    /// The toolchain that builds the app, which decides where its binary lands and how its
+    /// version and size are read.
+    pub sdk: Sdk,
+}
+
+/// The toolchain of an app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sdk {
+    /// A cargo crate: the binary is `target/<build>/release/<app>-bench`, the framework version
+    /// is the `package` entry of the app's `Cargo.lock`.
+    Cargo,
+    /// A Flutter app for Linux: `flutter build linux --release` leaves a bundle (the launcher, the
+    /// engine and the AOT snapshot in `lib/`, the assets in `data/`) under
+    /// `build/linux/x64/release/bundle`, and `just build-app flutter` writes the SDK's
+    /// `flutter --version --machine` to `build/flutter-version.json`.
+    Flutter,
 }
 
 const NO_FLAGS: &[(&str, &str)] = &[];
+const FLUTTER: &[(&str, &str)] = &[
+    (
+        "switch size",
+        "the Material switch is 52x32: the app scales it to the spec's 40x22",
+    ),
+    (
+        "decorations",
+        "the GTK window draws its own title bar on Wayland: the app turns it off, as the other apps draw none",
+    ),
+];
 const EGUI: &[(&str, &str)] = &[(
     "switch",
     "no switch widget: the app paints the toggle of the egui demo",
@@ -119,6 +145,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: NO_FLAGS,
+        sdk: Sdk::Cargo,
     },
     // Local comparison: the zgui app on the `../zgui-compositor` worktree.
     Framework {
@@ -130,6 +157,7 @@ pub const ALL: &[Framework] = &[
         default: false,
         full: false,
         flags: NO_FLAGS,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "gpui-kit",
@@ -140,6 +168,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: GPUI,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "gpui-kit-tuned",
@@ -150,6 +179,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: GPUI,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "gpui-kit-fast",
@@ -160,6 +190,7 @@ pub const ALL: &[Framework] = &[
         default: false,
         full: true,
         flags: GPUI,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "freya",
@@ -170,6 +201,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: FREYA,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "vizia",
@@ -180,6 +212,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: VIZIA,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "floem",
@@ -190,6 +223,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: FLOEM,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "iced",
@@ -200,6 +234,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: ICED,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "iced-tuned",
@@ -210,6 +245,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: ICED,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "egui",
@@ -220,6 +256,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: EGUI,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "dioxus",
@@ -230,6 +267,7 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: DIOXUS,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "dioxus-skia",
@@ -240,6 +278,7 @@ pub const ALL: &[Framework] = &[
         default: false,
         full: true,
         flags: DIOXUS,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "lorelei",
@@ -250,6 +289,7 @@ pub const ALL: &[Framework] = &[
         default: false,
         full: false,
         flags: LORELEI,
+        sdk: Sdk::Cargo,
     },
     Framework {
         name: "tauri",
@@ -260,6 +300,18 @@ pub const ALL: &[Framework] = &[
         default: true,
         full: true,
         flags: TAURI,
+        sdk: Sdk::Cargo,
+    },
+    Framework {
+        name: "flutter",
+        app: "flutter",
+        package: "flutter",
+        build: "",
+        marks: false,
+        default: true,
+        full: true,
+        flags: FLUTTER,
+        sdk: Sdk::Flutter,
     },
 ];
 
@@ -289,6 +341,9 @@ impl Framework {
     /// `Cargo.lock`: `(version, source)`. The source is `crates.io`, a git URL with its short
     /// revision, or a local checkout for a crate that a path patch replaces.
     pub fn version(&self, root: &Path) -> Option<(String, String)> {
+        if self.sdk == Sdk::Flutter {
+            return self.flutter_version(root);
+        }
         let lock = std::fs::read_to_string(root.join("apps").join(self.app).join("Cargo.lock"));
         let lock = lock.ok()?;
         let name = format!("name = \"{}\"", self.package);
@@ -314,6 +369,47 @@ impl Framework {
         Some((field("version")?, source))
     }
 
+    /// Returns the Flutter SDK version and the engine revision the app was built with, from
+    /// `build/flutter-version.json`.
+    fn flutter_version(&self, root: &Path) -> Option<(String, String)> {
+        let path = self
+            .app_dir(root)
+            .join("build")
+            .join("flutter-version.json");
+        let text = std::fs::read_to_string(path).ok()?;
+        let machine: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let version = machine.get("frameworkVersion")?.as_str()?.to_owned();
+        let channel = machine
+            .get("channel")
+            .and_then(|c| c.as_str())
+            .unwrap_or("unknown");
+        let engine = machine
+            .get("engineRevision")
+            .and_then(|e| e.as_str())
+            .and_then(|e| e.get(..7))
+            .unwrap_or("unknown");
+        Some((
+            version,
+            format!("Flutter SDK, {channel} channel, engine @ {engine}"),
+        ))
+    }
+
+    /// Returns the app's directory, `apps/<app>`.
+    fn app_dir(&self, root: &Path) -> PathBuf {
+        root.join("apps").join(self.app)
+    }
+
+    /// Returns the bytes the app ships: the binary of a cargo app; the whole bundle of a Flutter
+    /// app, since its launcher alone holds neither the engine nor the compiled Dart code. System
+    /// libraries (GTK, WebKitGTK, Mesa) count for no app.
+    pub fn shipped_bytes(&self, root: &Path) -> Option<u64> {
+        let binary = self.binary_path(root);
+        match self.sdk {
+            Sdk::Cargo => std::fs::metadata(binary).ok().map(|m| m.len()),
+            Sdk::Flutter => binary.parent().and_then(|bundle| tree_bytes(bundle).ok()),
+        }
+    }
+
     /// Returns the binary name of the app, `<app>-bench`.
     pub fn binary(&self) -> String {
         format!("{}-bench", self.app)
@@ -321,6 +417,12 @@ impl Framework {
 
     /// Returns the release binary of the app's build.
     pub fn binary_path(&self, root: &Path) -> PathBuf {
+        if self.sdk == Sdk::Flutter {
+            return self
+                .app_dir(root)
+                .join("build/linux/x64/release/bundle")
+                .join(self.binary());
+        }
         root.join("apps")
             .join(self.app)
             .join("target")
@@ -343,6 +445,21 @@ impl Framework {
             .join(dir)
             .join(self.binary())
     }
+}
+
+/// Returns the bytes of the regular files under a directory.
+fn tree_bytes(dir: &Path) -> std::io::Result<u64> {
+    let mut total = 0;
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            total += tree_bytes(&entry.path())?;
+        } else if kind.is_file() {
+            total += entry.metadata()?.len();
+        }
+    }
+    Ok(total)
 }
 
 /// Returns the repository root.

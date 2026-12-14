@@ -2,7 +2,7 @@
 default: build run plots
 
 # The framework apps under `apps/`.
-apps := "zgui gpui-kit gpui-kit-fast freya vizia floem iced egui dioxus lorelei tauri"
+apps := "zgui gpui-kit gpui-kit-fast freya vizia floem iced egui dioxus lorelei tauri flutter"
 
 # Memory limits: the runner and the apps it launches, and one app build. Each runs in its own
 # systemd scope without swap, so a runaway process is killed there instead of stalling the host.
@@ -17,10 +17,14 @@ build:
     cd runner && {{limit}}{{build_mem}} cargo build --release
 
 # Build one framework app, such as `just build-app iced`. An app with a web page in `ui/` (the
-# Tauri app) builds the page first, since the binary embeds it.
+# Tauri app) builds the page first, since the binary embeds it. A Flutter app (`pubspec.yaml`)
+# builds its Linux release bundle with the `flutter` on the PATH and records that SDK's version.
 build-app name:
     cd apps/{{name}} && if [ -f ui/package.json ]; then (cd ui && npm ci && npm run build); fi
-    cd apps/{{name}} && {{limit}}{{build_mem}} cargo build --release
+    cd apps/{{name}} && if [ -f pubspec.yaml ]; then \
+        {{limit}}{{build_mem}} flutter build linux --release && \
+        flutter --version --machine > build/flutter-version.json; \
+    else {{limit}}{{build_mem}} cargo build --release; fi
 
 # Build the editions that are feature builds of an app: GPUI and iced with their opt-in caching,
 # and Dioxus Native with the Skia renderer.
@@ -37,8 +41,9 @@ min_std := "-Zbuild-std=std,panic_abort -Zbuild-std-features=optimize_for_size"
 
 # Build every app and edition for the smallest binary. The benchmarks never run these builds:
 # the runner only records their sizes next to those of the builds it measures.
+# A Flutter release build is already its size build (AOT, tree-shaken), so it has no other.
 build-min:
-    for app in {{apps}}; do just build-min-app $app; done
+    for app in {{apps}}; do if [ ! -f apps/$app/pubspec.yaml ]; then just build-min-app $app; fi; done
     just build-min-app gpui-kit min-tuned "--features tuned"
     just build-min-app iced min-tuned "--features tuned"
     just build-min-app dioxus min-skia "--no-default-features --features skia"

@@ -57,6 +57,9 @@ Flagged parts carry their name in `run.json`.
 | vizia | line height | – | No `line-height` property. Message lines take the font's height, about 19 px. |
 | floem | menu | `menu` | Floem has no styleable menu. The app adds a stack of items with `add_overlay` under the button, as Floem's `Dropdown` does; the declarative `Overlay` view keeps the window from settling at the pinned revision. |
 | floem | spinner | `spinner` | A repeating keyframe animation stops after one pass at the pinned revision. The app turns an angle signal from `exec_after_animation_frame` and paints the square on a `canvas`, since vger draws a rotated rounded rect as its bounding box. |
+| flutter | switch size | `switch size` | The Material switch is 52x32. The app scales it into the spec's 40x22 box with a `FittedBox`. |
+| flutter | decorations | `decorations` | GTK draws a title bar of its own on Wayland. The app turns it off (`gtk_window_set_decorated`), since the other apps draw none and the spec's content starts at the top of the window. |
+| flutter | menu width | – | `MenuAnchor` sizes the menu to its items; the app gives it the spec's 160 px with `MenuStyle.fixedSize`. |
 | dioxus | virtual list | `list` | Dioxus has none. `onscroll` gives the viewport; the component renders the visible rows and 8 more on each side between two spacers. |
 | dioxus | switch, menu | – | Written as on the web: a `button role=switch`, and a conditionally rendered absolute box for the menu. |
 | dioxus | placeholder | – | Blitz does not paint `placeholder`. A span over the input shows it. |

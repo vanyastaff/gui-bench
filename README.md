@@ -68,6 +68,7 @@ To keep a run short:
 | dioxus | dioxus-native 0.8.0-alpha.4 (Blitz) | vello-gpu, wgpu |
 | lorelei | lorelei at `17635c1` (its crates are still named `bough`) | CPU, `wl_shm` buffers |
 | tauri | Tauri 2.13.0 with SolidJS 1.9.20, as the web-stack reference | WebKitGTK 2.52 |
+| flutter | Flutter 3.50.3 (Dart 3.14.3), `material_ui`, GTK embedder | Impeller, OpenGL ES |
 
 Editions are other builds of an app:
 
@@ -87,6 +88,10 @@ Apps use built-in widgets and the patterns their docs teach, with framework
 defaults for rendering and scrolling. Where a framework lacks a part, the app
 builds it by hand and the results mark it. [IDIOMS.md](IDIOMS.md) has the rule
 and the list.
+
+The Flutter app needs the Flutter SDK on the `PATH` (`flutter build linux`, with the SDK's
+Linux toolchain: clang, cmake, ninja, the GTK 3 headers). Its binary size is the whole release
+bundle, the launcher with the engine and the compiled Dart code beside it.
 
 ## Run
 
