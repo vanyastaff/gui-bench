@@ -805,8 +805,9 @@ fn empty_page() -> BoxedView {
         .boxed()
 }
 
-/// The four metric cards. They read the tick themselves, so a tick rebuilds them alone.
-#[derive(Clone, StatelessView)]
+/// The four metric cards, which read the tick themselves; equal cards skip a rebuild of the page
+/// around them (ADR-0412).
+#[derive(Clone, PartialEq, StatelessView)]
 struct MetricCards {
     ticks: Signal<u64>,
 }
@@ -1063,7 +1064,9 @@ impl StatelessView for Filters {
 }
 
 /// The orders: the header and one keyed row for every order the filters and the search leave.
-#[derive(Clone, StatelessView)]
+/// Its fields are all its `build` reads, so a rebuild of the page that changes none of them (a
+/// hover in the sidebar, the export menu) skips the table (ADR-0412).
+#[derive(Clone, PartialEq, StatelessView)]
 struct OrdersCard {
     rows: usize,
     shown: Signal<Shown>,
@@ -1143,8 +1146,9 @@ fn table_header(sort_signal: Signal<bool>, sorted: bool, rounded: bool) -> Boxed
 }
 
 /// One order. Keyed by its number, so a sort moves its element; it holds its own hover, so the
-/// pointer entering it rebuilds it alone.
-#[derive(Clone, StatefulView)]
+/// pointer entering it rebuilds it alone, and a row whose order is equal skips the rebuild of the
+/// card around it (ADR-0412).
+#[derive(Clone, PartialEq, StatefulView)]
 struct OrderRow {
     #[view(key)]
     key: ValueKey<u32>,

@@ -11,6 +11,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'spec.dart';
@@ -236,26 +237,28 @@ class _DashboardState extends State<Dashboard> {
   Filters filters = const Filters();
   bool sorted = false;
   bool live = false;
-  int tick = 0;
+
+  /// The live tick. Only the metric cards listen to it, so a tick rebuilds them alone, as
+  /// Flutter's guidance on keeping `setState` low in the tree asks.
+  final ValueNotifier<int> tick = ValueNotifier(0);
   Timer? timer;
 
   @override
   void dispose() {
     timer?.cancel();
+    tick.dispose();
     search.dispose();
     super.dispose();
   }
 
   void setLive(bool on) {
-    setState(() {
-      live = on;
-      timer?.cancel();
-      timer = null;
-      tick = 0;
-      if (on) {
-        timer = Timer.periodic(liveInterval, (_) => setState(() => tick++));
-      }
-    });
+    timer?.cancel();
+    timer = null;
+    tick.value = 0;
+    if (on) {
+      timer = Timer.periodic(liveInterval, (_) => tick.value++);
+    }
+    setState(() => live = on);
   }
 
   void reset() {
@@ -644,7 +647,7 @@ class Overview extends StatelessWidget {
   final List<Order> orders;
   final Filters filters;
   final bool sorted;
-  final int tick;
+  final ValueListenable<int> tick;
   final ValueChanged<Filters> onFilters;
   final VoidCallback onReset;
   final VoidCallback onSort;
@@ -663,7 +666,12 @@ class Overview extends StatelessWidget {
               children: [
                 for (var k = 0; k < kpiCount; k++) ...[
                   if (k > 0) const SizedBox(width: gap),
-                  Expanded(child: KpiCard(k: k, value: kpiValue(k, tick))),
+                  Expanded(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: tick,
+                      builder: (context, tick, _) => KpiCard(k: k, value: kpiValue(k, tick)),
+                    ),
+                  ),
                 ],
               ],
             ),

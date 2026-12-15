@@ -68,7 +68,7 @@ To keep a run short:
 | dioxus | dioxus-native 0.8.0-alpha.4 (Blitz) | vello-gpu, wgpu |
 | lorelei | lorelei at `17635c1` (its crates are still named `bough`) | CPU, `wl_shm` buffers |
 | tauri | Tauri 2.13.0 with SolidJS 1.9.20, as the web-stack reference | WebKitGTK 2.52 |
-| flui | FLUI at `78b03eb` | wgpu |
+| flui | FLUI at `48d244a` | wgpu |
 | flutter | Flutter 3.50.3 (Dart 3.14.3), `material_ui`, GTK embedder | Impeller, OpenGL ES |
 
 Editions are other builds of an app:
