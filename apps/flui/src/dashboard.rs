@@ -30,7 +30,10 @@ use flui::painting::typography::{FontWeight, TextStyle};
 use flui::prelude::*;
 use flui::scheduler::{AsyncDriver, TaskToken};
 use flui::view::WriterSource;
-use flui::widgets::{AnimatedRotation, ClipRect, FittedBox};
+use flui::widgets::{
+    Actions, AnimatedRotation, CallbackAction, ClipRect, FittedBox, GestureCommand, Intent,
+    MenuAnchor, MenuStyle,
+};
 
 use crate::cli::Scenario;
 use crate::spec::{self, Status};
@@ -225,6 +228,53 @@ fn button(label: &str, primary: bool) -> BoxedView {
         .boxed()
 }
 
+/// One item of the export menu; choosing it does nothing but close the menu.
+#[derive(Clone, Copy, Debug)]
+struct ExportItem;
+
+impl Intent for ExportItem {}
+
+/// The export button and the menu it opens: FLUI's `MenuAnchor`, hanging from the button and
+/// styled to the spec, its items closing it and doing nothing else.
+fn export_menu() -> BoxedView {
+    let style = MenuStyle::new()
+        .surface(
+            BoxDecoration::with_color(rgb(spec::CARD_BG))
+                .set_border_radius(Some(BorderRadius::circular(8.0)))
+                .set_border(Some(Border::all(BorderSide::new(
+                    rgb(spec::RULE),
+                    1.0,
+                    BorderStyle::Solid,
+                ))))
+                .set_box_shadow(Some(vec![shadow(spec::SHADOW_CARD)])),
+        )
+        .padding(EdgeInsets::all(px(spec::MENU_PADDING)))
+        .width(px(spec::MENU_WIDTH))
+        .item_height(px(spec::MENU_ITEM_HEIGHT))
+        .item_padding(EdgeInsets::symmetric(0.0, 12.0))
+        .hover(rgb(spec::MENU_HOVER))
+        .item_radius(BorderRadius::circular(6.0))
+        .label(
+            TextStyle::new()
+                .with_font_size(px(spec::FONT_SIZE))
+                .with_font_weight(FontWeight::W400)
+                .with_color(rgb(spec::TEXT)),
+        );
+    let anchor = spec::MENU_ITEMS.into_iter().fold(
+        MenuAnchor::new(|menu, _ctx| {
+            GestureDetector::new()
+                .on_tap(move |ctx| menu.toggle(ctx))
+                .child(button(spec::EXPORT_LABEL, true))
+        }),
+        |anchor, label| anchor.item(GestureCommand::new(label, ExportItem)),
+    );
+    // The button's bottom is at 14 + CONTROL_HEIGHT in the window; the menu starts at MENU_Y.
+    let below = px(spec::MENU_Y) - 14.0 - px(spec::CONTROL_HEIGHT);
+    Actions::new(anchor.style(style).offset(Offset::new(0.0, below)))
+        .action(CallbackAction::new(|_ctx, _: &ExportItem| {}))
+        .boxed()
+}
+
 // ---- State ----------------------------------------------------------------------------------
 
 /// The statuses the orders show, one bit for every row of `Status::ALL`.
@@ -347,7 +397,6 @@ struct BenchPageState {
     shown: Signal<Shown>,
     sorted: Signal<bool>,
     search: Signal<String>,
-    menu_open: Signal<bool>,
     live: Signal<bool>,
     ticks: Signal<u64>,
     search_field: TextEditingController,
@@ -373,7 +422,6 @@ impl StatefulView for BenchPage {
             shown: ctx.signal(Shown::EVERY),
             sorted: ctx.signal(false),
             search: ctx.signal(String::new()),
-            menu_open: ctx.signal(false),
             live: ctx.signal(false),
             ticks,
             search_field: TextEditingController::new(),
@@ -401,7 +449,7 @@ impl BenchPageState {
     /// The children of the `app` window, in paint order.
     fn app(&self, ctx: &dyn BuildContext) -> Vec<BoxedView> {
         let active = self.nav_active.get(ctx);
-        let mut children = vec![
+        let children = vec![
             edges(
                 SIDEBAR_WIDTH,
                 TOPBAR_HEIGHT,
@@ -428,9 +476,6 @@ impl BenchPageState {
                 .height(TOPBAR_HEIGHT)
                 .boxed(),
         ];
-        if self.menu_open.get(ctx) {
-            children.push(self.export_menu());
-        }
         children
     }
 
@@ -577,7 +622,6 @@ impl BenchPageState {
         let live = self.live.get(ctx);
         let (live_signal, ticking, ticks) = (self.live, self.ticking.clone(), self.ticks);
         let search = self.search;
-        let menu = self.menu_open;
         let mut children = vec![
             rule(spec::RULE, 0.0),
             centered_text(
@@ -635,9 +679,7 @@ impl BenchPageState {
                 14.0,
                 px(spec::EXPORT_WIDTH),
                 px(spec::CONTROL_HEIGHT),
-                GestureDetector::new()
-                    .on_tap(move |ctx| menu.update(ctx, |open| *open = !*open))
-                    .child(button(spec::EXPORT_LABEL, true)),
+                export_menu(),
             ),
             at(
                 px(spec::TOPBAR_AVATAR_X) - SIDEBAR_WIDTH,
@@ -663,38 +705,6 @@ impl BenchPageState {
             .boxed()
     }
 
-    fn export_menu(&self) -> BoxedView {
-        let close = self.menu_open;
-        let items = spec::MENU_ITEMS
-            .into_iter()
-            .map(|label| {
-                GestureDetector::new()
-                    .on_tap(move |ctx| close.set(ctx, false))
-                    .child(MenuItem { label })
-                    .boxed()
-            })
-            .collect::<Vec<BoxedView>>();
-        let height = 2.0 * px(spec::MENU_PADDING) + px(spec::MENU_ITEM_HEIGHT) * items.len() as f64;
-        placed(
-            px(spec::MENU_X),
-            px(spec::MENU_Y),
-            px(spec::MENU_WIDTH),
-            height,
-            Container::new()
-                .padding(EdgeInsets::all(px(spec::MENU_PADDING)))
-                .decoration(
-                    BoxDecoration::with_color(rgb(spec::CARD_BG))
-                        .set_border_radius(Some(BorderRadius::circular(8.0)))
-                        .set_border(Some(Border::all(BorderSide::new(
-                            rgb(spec::RULE),
-                            1.0,
-                            BorderStyle::Solid,
-                        ))))
-                        .set_box_shadow(Some(vec![shadow(spec::SHADOW_CARD)])),
-                )
-                .child(Column::new(items)),
-        )
-    }
 
     fn overview(&self) -> BoxedView {
         SingleChildScrollView::new()
@@ -793,66 +803,6 @@ fn empty_page() -> BoxedView {
             )),
         )
         .boxed()
-}
-
-#[derive(Clone, StatelessView)]
-struct MenuItem {
-    label: &'static str,
-}
-
-impl StatelessView for MenuItem {
-    fn build(&self, _ctx: &dyn BuildContext) -> impl IntoView {
-        HoverBox {
-            height: px(spec::MENU_ITEM_HEIGHT),
-            label: plain(self.label, spec::FONT_SIZE, spec::TEXT),
-        }
-    }
-}
-
-/// A menu item: a box that takes `MENU_HOVER` under the pointer, its label 12 from the left.
-#[derive(Clone, StatefulView)]
-struct HoverBox {
-    height: f64,
-    label: Text,
-}
-
-struct HoverBoxState {
-    hovered: Signal<bool>,
-}
-
-impl StatefulView for HoverBox {
-    type State = HoverBoxState;
-
-    fn create_state(&self, ctx: &dyn LifecycleContext) -> Self::State {
-        HoverBoxState {
-            hovered: ctx.signal(false),
-        }
-    }
-}
-
-impl ViewState<HoverBox> for HoverBoxState {
-    fn build(&self, view: &HoverBox, ctx: &dyn BuildContext) -> impl IntoView {
-        let hovered = self.hovered.get(ctx);
-        let (enter, leave) = (self.hovered, self.hovered);
-        MouseRegion::new()
-            .on_enter(move |ctx, _source, _at| enter.set(ctx, true))
-            .on_exit(move |ctx, _source, _at| leave.set(ctx, false))
-            .child(
-                Container::new()
-                    .height(view.height)
-                    .padding(EdgeInsets::symmetric(0.0, 12.0))
-                    .alignment(Alignment::CENTER_LEFT)
-                    .decoration(
-                        BoxDecoration::with_color(rgb(if hovered {
-                            spec::MENU_HOVER
-                        } else {
-                            spec::CARD_BG
-                        }))
-                        .set_border_radius(Some(BorderRadius::circular(6.0))),
-                    )
-                    .child(view.label.clone()),
-            )
-    }
 }
 
 /// The four metric cards, which read the tick themselves; equal cards skip a rebuild of the page
