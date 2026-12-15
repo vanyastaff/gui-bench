@@ -8,7 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
-flui = { git = "https://github.com/vanyastaff/flui", rev = "2961f60fcc53e95690fbb6346985981009574b27", features = ["material"] }
+flui = { git = "https://github.com/vanyastaff/flui", rev = "62ec2c07f090957684bb1c2aa5f3a4a5938d94b2", features = ["material"] }
 
 [profile.release]
 debug = 1
